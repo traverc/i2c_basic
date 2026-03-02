@@ -15,25 +15,17 @@
 #define CONFIG_REG                  0x01
 
 // Function to read from temperature sensor
-uint8_t read_temp_poll(i2c_master_dev_handle_t TC74A_handle) {
-    uint8_t t_reg = TEMP_REG;
-    uint8_t c_reg = CONFIG_REG;
-    uint8_t temp_data = 0;
-    uint8_t conf_data = 0;
-    // Read CONFIG register and check for status bit
-    i2c_master_transmit_receive(TC74A_handle, &c_reg, 1, &conf_data, 1, -1);
-    if ((0x40 & conf_data)==0x40) {
-    // Performs write followed by read if data is ready
-    i2c_master_transmit_receive(TC74A_handle, &t_reg, 1, &temp_data, 1, -1);  
-    return temp_data;
-    } else {
-        return 0xFF;  //otherwise return all ones as a "error"
+uint8_t read_TC74A(i2c_master_dev_handle_t TC74A_handle, uint8_t reg) {
+    uint8_t data = 0;
+    // Use transmit_receive to be able to specify register to read from
+    i2c_master_transmit_receive(TC74A_handle, &reg, 1, &data, 1, -1);
+    return data;  
     }
-}
 
 void app_main(void)
 {   
     uint8_t temperature = 0;
+    uint8_t configuration = 0;
 
     i2c_master_bus_config_t bus_config = {  //Allocate controller bus instance
         .i2c_port = I2C_CONTROLLER_NUM,
@@ -55,9 +47,10 @@ void app_main(void)
     ESP_ERROR_CHECK(i2c_master_bus_add_device(bus_handle, &dev_config, &TC74A_handle));
 
     while(1) {
-        temperature = read_temp_poll(TC74A_handle);
-        printf("Temp data: %d \n", temperature);
-        vTaskDelay(10);
+        temperature = read_TC74A(TC74A_handle, TEMP_REG);
+        configuration = read_TC74A(TC74A_handle, CONFIG_REG);
+        printf("Temp data: %d \t Config data: %d \n", temperature, configuration);
+        vTaskDelay(100);
     }
 
 }
